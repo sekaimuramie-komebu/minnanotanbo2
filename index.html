@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みんなの田んぼ２ 受付（試験）</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+body{margin:0;background:#FBF9F3;color:#1F2A20;
+     font-family:-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+.wrap{padding:16px;max-width:520px;margin:0 auto}
+h1{font-size:18px;margin:0 0 4px}
+.sub{font-size:12px;color:#6B6B5E;margin:0 0 14px}
+.card{background:#fff;border:1px solid #E6E1D5;border-radius:12px;padding:12px 13px;margin-bottom:10px}
+.ttl{font-size:13px;font-weight:700;margin:0 0 7px}
+button{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;font-weight:700;
+       padding:15px 8px;min-height:50px;border-radius:10px;margin-bottom:8px;cursor:pointer}
+.b1{color:#fff;background:#2F5D7C;border:1px solid #2F5D7C}
+.b2{color:#fff;background:#2F6B3C;border:1px solid #2F6B3C}
+.b3{color:#4B2A6B;background:#EDE6F5;border:1px solid #C9B6DE}
+.log{font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;
+     background:#F1EEE4;border:1px solid #E0DAC9;border-radius:9px;padding:11px 12px;min-height:90px}
+.ok{color:#2F6B3C;font-weight:700}
+.ng{color:#8C2F39;font-weight:700}
+.note{font-size:11px;line-height:1.6;color:#55564B;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>みんなの田んぼ２ 受付（試験）</h1>
+<p class="sub">段階2の試験です。本物の記録には何も書きません。</p>
+
+<div class="card">
+<p class="ttl">まず、この画面が出たら成功（その1）</p>
+<div id="st" class="log">起きあがっています…</div>
+</div>
+
+<div class="card">
+<p class="ttl">試験A　リンクで渡して確かめる</p>
+<button class="b1" onclick="shikenA()">試験A をはじめる</button>
+<p class="note">証明書をリンクに付けて、保存係の画面へ移ります。名前が出れば成功です。</p>
+</div>
+
+<div class="card">
+<p class="ttl">試験B　裏から問い合わせて確かめる</p>
+<button class="b2" onclick="shikenB()">試験B をはじめる</button>
+<p class="note">画面を移らずに、裏で保存係に聞きます。こちらが通れば、本番はもっときれいに作れます。</p>
+</div>
+
+<div class="card">
+<p class="ttl">試験C　外のブラウザを開く</p>
+<button class="b3" onclick="shikenC()">試験C をはじめる</button>
+<p class="note">Chrome や Safari が開けば成功です（カメラを使うために要ります）。</p>
+</div>
+
+<div class="card">
+<p class="ttl">結果</p>
+<div id="out" class="log">まだ何もしていません。</div>
+<p class="note">この「結果」の欄を写して、玄ちゃんに送ってください。<br>
+ユーザーIDは終わりの6文字だけ出します。ほかの方のお名前は送らないでください。</p>
+</div>
+
+</div>
+
+<script>
+/* ============================================================
+   ここの2か所だけ、ご自身で書きかえてください
+   ============================================================ */
+var LIFF_ID = "ここにLIFF IDを入れる";
+var GAS_URL = "ここに試験用アプリのリンクを入れる";
+/* ============================================================ */
+
+var st = document.getElementById('st');
+var out = document.getElementById('out');
+var ready = false;
+
+function p(t, kind){
+  var c = kind === 'ok' ? 'ok' : (kind === 'ng' ? 'ng' : '');
+  out.innerHTML = '<span class="' + c + '">' + t + '</span>';
+}
+function add(t){ out.innerHTML += '\n' + t; }
+
+/* 起きあがり */
+if (LIFF_ID.indexOf('ここに') === 0) {
+  st.innerHTML = '<span class="ng">LIFF ID がまだ入っていません。</span>';
+} else if (typeof liff === 'undefined') {
+  st.innerHTML = '<span class="ng">LIFFの部品が読みこめませんでした（通信を確かめてください）。</span>';
+} else {
+  liff.init({ liffId: LIFF_ID })
+    .then(function(){
+      ready = true;
+      var inLine = liff.isInClient();
+      st.innerHTML = '<span class="ok">LIFFは起きあがりました。</span>\n'
+        + 'LIFFの版：' + liff.getVersion() + '\n'
+        + 'LINEの中か：' + (inLine ? 'はい' : 'いいえ（外のブラウザ）') + '\n'
+        + 'ログイン済みか：' + (liff.isLoggedIn() ? 'はい' : 'いいえ');
+      if (!liff.isLoggedIn()) {
+        st.innerHTML += '\nログインしていないので、ログインに移ります。';
+        liff.login();
+      }
+    })
+    .catch(function(e){
+      st.innerHTML = '<span class="ng">LIFFが起きあがれませんでした。</span>\n'
+        + 'しるし：' + (e && e.code ? e.code : '(なし)') + '\n'
+        + '中身：' + (e && e.message ? e.message : String(e));
+    });
+}
+
+/* 証明書を取り出す */
+function token(){
+  if (!ready) { p('まだ起きあがっていません。少し待ってから押してください。', 'ng'); return null; }
+  var t = null;
+  try { t = liff.getIDToken(); } catch (e) { t = null; }
+  if (!t) {
+    p('証明書（IDトークン）が取れませんでした。', 'ng');
+    add('LIFFの設定で、スコープの openid が入っているか確かめてください。');
+    return null;
+  }
+  return t;
+}
+
+/* 試験A：リンクに付けて渡す */
+function shikenA(){
+  var t = token(); if (!t) return;
+  if (GAS_URL.indexOf('ここに') === 0) { p('試験用アプリのリンクがまだ入っていません。', 'ng'); return; }
+  p('証明書が取れました（長さ ' + t.length + ' 文字）。保存係の画面へ移ります…');
+  var url = GAS_URL + (GAS_URL.indexOf('?') >= 0 ? '&' : '?') + 'it=' + encodeURIComponent(t);
+  add('リンクの長さ：' + url.length + ' 文字');
+  setTimeout(function(){ location.href = url; }, 1200);
+}
+
+/* 試験B：裏から問い合わせる */
+function shikenB(){
+  var t = token(); if (!t) return;
+  if (GAS_URL.indexOf('ここに') === 0) { p('試験用アプリのリンクがまだ入っていません。', 'ng'); return; }
+  p('裏から問い合わせています…');
+  fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ it: t })
+  })
+  .then(function(r){ return r.text(); })
+  .then(function(s){
+    var j = null;
+    try { j = JSON.parse(s); } catch (e) {}
+    if (!j) { p('返事の形が読めませんでした。', 'ng'); add('返事の頭：' + s.slice(0, 200)); return; }
+    if (j.ok) {
+      p('試験B　成功しました。', 'ok');
+      add('お名前：' + j.name);
+      add('ユーザーIDの終わり6文字：' + j.tail);
+    } else {
+      p('試験B　保存係が断りました。', 'ng');
+      add('理由：' + j.why);
+      if (j.detail) add('くわしく：' + j.detail);
+    }
+  })
+  .catch(function(e){
+    p('試験B　裏からの問い合わせができませんでした。', 'ng');
+    add('中身：' + (e && e.message ? e.message : String(e)));
+    add('この時は、試験Aの方法で本番を作ります。困ることはありません。');
+  });
+}
+
+/* 試験C：外のブラウザを開く */
+function shikenC(){
+  if (!ready) { p('まだ起きあがっていません。', 'ng'); return; }
+  try {
+    liff.openWindow({ url: 'https://www.google.com/', external: true });
+    p('外のブラウザを開くよう頼みました。', 'ok');
+    add('Chrome や Safari で Google が開けば成功です。');
+    add('開かない時は「開かなかった」と玄ちゃんに伝えてください。');
+  } catch (e) {
+    p('試験C　外のブラウザを開けませんでした。', 'ng');
+    add('中身：' + (e && e.message ? e.message : String(e)));
+  }
+}
+</script>
+</body>
+</html>
